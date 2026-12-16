@@ -20,6 +20,13 @@
                 </div>
             </div>
 
+            @if (Model.Events != null && Model.Events.Any())
+            {
+                <div class="alert alert-warning">
+                    Bu kulübün <strong>@Model.Events.Count</strong> etkinliği de silinecek.
+                </div>
+            }
+
             <form asp-action="Delete" method="post">
                 <input type="hidden" asp-for="Id" />
                 <div class="d-flex flex-wrap align-items-center gap-2">

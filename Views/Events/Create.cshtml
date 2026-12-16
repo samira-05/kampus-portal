@@ -1,6 +1,5 @@
 @model Event
 @using Microsoft.AspNetCore.Mvc.Rendering
-@using Microsoft.EntityFrameworkCore
 
 @{
     ViewData["Title"] = "Yeni Etkinlik Ekle";
@@ -8,26 +7,6 @@
     IEnumerable<SelectListItem> clubOptions =
         ViewBag.ClubId as IEnumerable<SelectListItem>
         ?? ViewBag.Clubs as IEnumerable<SelectListItem>;
-
-    if (clubOptions == null)
-    {
-        var dbContext = Context.RequestServices.GetService(typeof(DbContext)) as DbContext;
-        if (dbContext != null)
-        {
-            var clubsProperty = dbContext.GetType().GetProperty("Clubs")?.GetValue(dbContext) as System.Collections.IEnumerable;
-            if (clubsProperty != null)
-            {
-                clubOptions = clubsProperty.Cast<object>()
-                    .Select(c => new SelectListItem
-                    {
-                        Value = c.GetType().GetProperty("Id")?.GetValue(c)?.ToString(),
-                        Text = c.GetType().GetProperty("Name")?.GetValue(c)?.ToString(),
-                        Selected = Model != null && c.GetType().GetProperty("Id")?.GetValue(c)?.ToString() == Model.ClubId.ToString()
-                    })
-                    .ToList();
-            }
-        }
-    }
 }
 
 <div class="row justify-content-center my-4">
