@@ -46,6 +46,7 @@ namespace KampusPortal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Event eventItem)
         {
             if (eventItem.EventDate < DateTime.Now)
@@ -76,11 +77,18 @@ namespace KampusPortal.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, Event eventItem)
         {
             if (id != eventItem.Id) return NotFound();
 
-            if (eventItem.EventDate < DateTime.Now)
+         var existingEvent = await _context.Events
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == id);
+
+            if (existingEvent == null) return NotFound();
+
+            if (eventItem.EventDate != existingEvent.EventDate && eventItem.EventDate < DateTime.Now)
             {
                 ModelState.AddModelError("EventDate", "Etkinlik tarihi geçmiş bir tarih olamaz.");
             }
@@ -110,6 +118,7 @@ namespace KampusPortal.Controllers
         }
 
         [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var eventItem = await _context.Events.FindAsync(id);

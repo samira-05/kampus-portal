@@ -108,7 +108,10 @@ namespace KampusPortal.Controllers
         {
             if (id == null) return NotFound();
 
-            var club = await _context.Clubs.FirstOrDefaultAsync(c => c.Id == id);
+            var club = await _context.Clubs
+                .Include(c => c.Events)
+                .FirstOrDefaultAsync(c => c.Id == id);
+
             if (club == null) return NotFound();
 
             return View(club);
