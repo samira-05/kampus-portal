@@ -1,5 +1,6 @@
 using KampusPortal.Data;
 using KampusPortal.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -39,12 +40,14 @@ namespace KampusPortal.Controllers
         }
 
         //Create
+        [Authorize]
         public IActionResult Create()
         {
             ViewBag.Clubs = new SelectList(_context.Clubs, "Id", "Name");
             return View();
         }
 
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Event eventItem)
@@ -65,6 +68,7 @@ namespace KampusPortal.Controllers
         }
 
         //Edit
+        [Authorize]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -76,6 +80,7 @@ namespace KampusPortal.Controllers
             return View(eventItem);
         }
 
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, Event eventItem)
@@ -104,6 +109,7 @@ namespace KampusPortal.Controllers
         }
 
         //Delete
+        [Authorize]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -117,6 +123,7 @@ namespace KampusPortal.Controllers
             return View(eventItem);
         }
 
+        [Authorize]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
