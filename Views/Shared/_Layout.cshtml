@@ -14,14 +14,14 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/KampusPortal.styles.css" asp-append-version="true" />
 </head>
-<body class="kp-body d-flex flex-column min-vh-100">
+<body class="kp-body d-flex flex-column min-vh-100" style="overflow-x: hidden;">
     @{
         var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
         var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
     }
 
     <header class="pt-3 pb-2">
-        <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-md navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container">
                 <a class="navbar-brand d-inline-flex align-items-center gap-2 fw-bold" asp-controller="Home" asp-action="Index" style="letter-spacing: -0.02em;">
                     <span class="d-inline-flex align-items-center justify-content-center rounded-circle"
@@ -35,25 +35,36 @@
                     </span>
                 </a>
 
-                <div class="d-flex flex-wrap align-items-center gap-1 gap-sm-2">
-                    <a asp-controller="Home" asp-action="Index"
-                       class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
-                        <i class="bi bi-house-door-fill"></i>
-                        <span>Ana Sayfa</span>
-                    </a>
+                <button class="navbar-toggler border-0 shadow-none" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#kpNavbar"
+                        aria-controls="kpNavbar" aria-expanded="false" aria-label="Menüyü Aç/Kapat">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
 
-                    <a asp-controller="Clubs" asp-action="Index"
-                       class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" ? "active" : "")">
-                        <i class="bi bi-people-fill"></i>
-                        <span>Kulüpler</span>
-                    </a>
+                <div class="collapse navbar-collapse justify-content-end mt-3 mt-md-0" id="kpNavbar">
+                    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2">
+                        <a asp-controller="Home" asp-action="Index"
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
+                            <i class="bi bi-house-door-fill"></i>
+                            <span>Ana Sayfa</span>
+                        </a>
 
-                    <a asp-controller="Events" asp-action="Index"
-                       class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" ? "active" : "")">
-                        <i class="bi bi-calendar-event-fill"></i>
-                        <span>Etkinlikler</span>
-                    </a>
-                    <partial name="_LoginPartial" />
+                        <a asp-controller="Clubs" asp-action="Index"
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" ? "active" : "")">
+                            <i class="bi bi-people-fill"></i>
+                            <span>Kulüpler</span>
+                        </a>
+
+                        <a asp-controller="Events" asp-action="Index"
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" ? "active" : "")">
+                            <i class="bi bi-calendar-event-fill"></i>
+                            <span>Etkinlikler</span>
+                        </a>
+
+                        <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 pt-2 pt-md-0 border-top border-md-0 ms-md-2">
+                            <partial name="_LoginPartial" />
+                        </div>
+                    </div>
                 </div>
             </div>
         </nav>

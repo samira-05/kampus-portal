@@ -52,6 +52,7 @@ namespace KampusPortal.Controllers
 
             if (result.Succeeded)
             {
+                await _userManager.AddToRoleAsync(user, Roles.Ogrenci);
                 await _signInManager.SignInAsync(user, isPersistent: false);
                 return RedirectToLocal(returnUrl);
             }
@@ -107,7 +108,14 @@ namespace KampusPortal.Controllers
             return View(model);
         }
 
-        // POST: /Account/Logout
+       // /Account/Logout
+
+        [HttpGet]
+        public IActionResult AccessDenied()
+        {
+            return View();
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()

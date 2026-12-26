@@ -1,10 +1,13 @@
 ﻿@model IEnumerable<KampusPortal.Models.Club>
 @using KampusPortal.Models
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
 
 @{
     ViewData["Title"] = "Kulüpler";
     var currentSearch = ViewData["CurrentFilter"] as string ?? "";
     var currentCategory = ViewData["CurrentCategory"] as ClubCategory?;
+    var currentUserId = UserManager.GetUserId(User);
 }
 
 <style>
@@ -135,10 +138,13 @@
                 </p>
             </div>
 
-            <a asp-action="Create" class="kp-btn-coral text-decoration-none d-inline-flex align-items-center gap-1">
-                <i class="bi bi-plus-lg"></i>
-                <span>Yeni Kulüp Ekle</span>
-            </a>
+            @if (User.IsInRole(Roles.SuperAdmin))
+            {
+                <a asp-action="Create" class="kp-btn-coral text-decoration-none d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Yeni Kulüp Ekle</span>
+                </a>
+            }
         </div>
 
         <form asp-action="Index" method="get" class="kp-filter-bar mb-4">
@@ -228,16 +234,24 @@
                                 <i class="bi bi-arrow-right"></i>
                             </a>
 
-                            <div class="d-flex align-items-center gap-1">
-                                <a asp-action="Edit" asp-route-id="@club.Id" class="kp-btn-ghost text-decoration-none">
-                                    Düzenle
-                                </a>
-                                <a asp-action="Delete" asp-route-id="@club.Id" class="kp-btn-ghost kp-btn-danger-ghost text-decoration-none">
-                                    Sil
-                                </a>
-                            </div>
+                            @if (User.IsInRole(Roles.SuperAdmin) || (User.IsInRole(Roles.KulupYoneticisi) && club.ManagerId == currentUserId))
+                            {
+                                <div class="d-flex align-items-center gap-1">
+                                    <a asp-action="Edit" asp-route-id="@club.Id" class="kp-btn-ghost text-decoration-none">
+                                        Düzenle
+                                    </a>
+                                    @if (User.IsInRole(Roles.SuperAdmin))
+                                    {
+                                        <a asp-action="Delete" asp-route-id="@club.Id" class="kp-btn-ghost kp-btn-danger-ghost text-decoration-none">
+                                            Sil
+                                        </a>
+                                    }
+                                </div>
+                            }
                         </div>
                     </article>
                 }
             </div>
         }
+    </div>
+</section>
