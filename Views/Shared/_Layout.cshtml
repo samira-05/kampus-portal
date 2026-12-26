@@ -1,4 +1,6 @@
-﻿<!DOCTYPE html>
+﻿@* YENİ: Roles sabitlerine erişebilmek için eklendi *@
+@using KampusPortal.Models
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
@@ -49,17 +51,48 @@
                             <span>Ana Sayfa</span>
                         </a>
 
+                        @* DEĞİŞTİ: MyClub sayfasındayken ikisi birden aktif görünmesin diye currentAction != "MyClub" eklendi *@
                         <a asp-controller="Clubs" asp-action="Index"
-                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" ? "active" : "")">
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" && currentAction != "MyClub" ? "active" : "")">
                             <i class="bi bi-people-fill"></i>
                             <span>Kulüpler</span>
                         </a>
 
+                        @* DEĞİŞTİ: MyEvents sayfasındayken ikisi birden aktif görünmesin diye currentAction != "MyEvents" eklendi *@
                         <a asp-controller="Events" asp-action="Index"
-                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" ? "active" : "")">
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" && currentAction != "MyEvents" ? "active" : "")">
                             <i class="bi bi-calendar-event-fill"></i>
                             <span>Etkinlikler</span>
                         </a>
+
+                        @* DEĞİŞTİ: Diğer linklerle aynı hizada olsun diye <li> kaldırıldı, kp-nav-link stili verildi *@
+                        @if (User.IsInRole(Roles.Ogrenci) == true)
+                        {
+                            <a asp-controller="Events" asp-action="MyEvents"
+                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" && currentAction == "MyEvents" ? "active" : "")">
+                                <i class="bi bi-bookmark-check-fill"></i>
+                                <span>Etkinliklerim</span>
+                            </a>
+                        }
+
+                        @* YENİ: Sadece Kulüp Yöneticisi ve Süper Admin için Kulübüm linki *@
+                        @if (User.IsInRole(Roles.KulupYoneticisi) || User.IsInRole(Roles.SuperAdmin))
+                        {
+                            <a asp-controller="Clubs" asp-action="MyClub"
+                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" && currentAction == "MyClub" ? "active" : "")">
+                                <i class="bi bi-kanban-fill"></i>
+                                <span>Kulübüm</span>
+                            </a>
+                        }
+
+                        @if (User.IsInRole(Roles.SuperAdmin))
+                        {
+                            <a asp-controller="Admin" asp-action="Index"
+                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Admin" ? "active" : "")">
+                                <i class="bi bi-shield-lock-fill"></i>
+                                <span>Admin</span>
+                            </a>
+                        }
 
                         <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 pt-2 pt-md-0 border-top border-md-0 ms-md-2">
                             <partial name="_LoginPartial" />
