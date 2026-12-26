@@ -13,6 +13,9 @@ namespace KampusPortal.Controllers
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
 
+        // Aynı anda sadece 1 kayıt işleminin kontenjan kontrolü ve ekleme yapmasını sağlar
+        private static readonly SemaphoreSlim _registerLock = new(1, 1);
+
         public EventsController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
         {
             _context = context;
@@ -48,7 +51,7 @@ namespace KampusPortal.Controllers
             return View(eventItem);
         }
 
-        // DEĞİŞTİ: Sadece Öğrenci rolü kayıt olabilir
+        // Race Condition korumalı kayıt (SemaphoreSlim + Transaction)
         [Authorize(Roles = Roles.Ogrenci)]
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -57,55 +60,64 @@ namespace KampusPortal.Controllers
             var currentUserId = _userManager.GetUserId(User);
             if (currentUserId == null) return Challenge();
 
-            var eventItem = await _context.Events
-                .Include(e => e.Registrations)
-                .FirstOrDefaultAsync(e => e.Id == id);
-
-            if (eventItem == null) return NotFound();
-
-            // 1. Kontrol: Geçmiş etkinliğe kayıt olunamaz
-            if (eventItem.EventDate < DateTime.Now)
-            {
-                TempData["Error"] = "Geçmiş bir etkinliğe kayıt olamazsınız.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            // 2. Kontrol: Zaten kayıtlı mı?
-            if (eventItem.Registrations.Any(r => r.UserId == currentUserId))
-            {
-                TempData["Error"] = "Bu etkinliğe zaten kayıtlısınız.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            // 3. Kontrol: Kontenjan doldu mu?
-            if (eventItem.Registrations.Count >= eventItem.Capacity)
-            {
-                TempData["Error"] = "Bu etkinliğin kontenjanı dolmuştur.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            var registration = new EventRegistration
-            {
-                EventId = id,
-                UserId = currentUserId,
-                RegisteredAt = DateTime.Now
-            };
-
+            await _registerLock.WaitAsync();
             try
             {
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                var eventItem = await _context.Events
+                    .Include(e => e.Registrations)
+                    .FirstOrDefaultAsync(e => e.Id == id);
+
+                if (eventItem == null) return NotFound();
+
+                // 1. Kontrol: Geçmiş etkinliğe kayıt olunamaz
+                if (eventItem.EventDate < DateTime.Now)
+                {
+                    TempData["Error"] = "Geçmiş bir etkinliğe kayıt olamazsınız.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                // 2. Kontrol: Zaten kayıtlı mı?
+                if (eventItem.Registrations.Any(r => r.UserId == currentUserId))
+                {
+                    TempData["Error"] = "Bu etkinliğe zaten kayıtlısınız.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                // 3. Kontrol: Kontenjan doldu mu?
+                if (eventItem.Registrations.Count >= eventItem.Capacity)
+                {
+                    TempData["Error"] = "Bu etkinliğin kontenjanı dolmuştur.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                var registration = new EventRegistration
+                {
+                    EventId = id,
+                    UserId = currentUserId,
+                    RegisteredAt = DateTime.Now
+                };
+
                 _context.EventRegistrations.Add(registration);
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
                 TempData["Success"] = "Etkinliğe başarıyla kayıt oldunuz!";
             }
             catch (DbUpdateException)
             {
                 TempData["Error"] = "Bu etkinliğe zaten kayıtlısınız.";
             }
+            finally
+            {
+                _registerLock.Release();
+            }
 
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        // DEĞİŞTİ: Sadece Öğrenci rolü kaydını iptal edebilir
+        // Sadece Öğrenci rolü kaydını iptal edebilir
         [Authorize(Roles = Roles.Ogrenci)]
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -130,7 +142,7 @@ namespace KampusPortal.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        // DEĞİŞTİ: "Etkinliklerim" sayfası sadece Öğrenci rolüne özel
+        // "Etkinliklerim" sayfası sadece Öğrenci rolüne özel
         [Authorize(Roles = Roles.Ogrenci)]
         public async Task<IActionResult> MyEvents()
         {
@@ -237,6 +249,7 @@ namespace KampusPortal.Controllers
 
             var existingEvent = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations) // YENİ: Mevcut kayıt sayısını kontrol etmek için
                 .FirstOrDefaultAsync(e => e.Id == id);
 
             if (existingEvent == null) return NotFound();
@@ -264,6 +277,12 @@ namespace KampusPortal.Controllers
             if (eventItem.EventDate != existingEvent.EventDate && eventItem.EventDate < DateTime.Now)
             {
                 ModelState.AddModelError("EventDate", "Etkinlik tarihi geçmiş bir tarih olamaz.");
+            }
+
+            // YENİ: Mevcut kayıt sayısından küçük kontenjan girilemez
+            if (eventItem.Capacity < existingEvent.Registrations.Count)
+            {
+                ModelState.AddModelError("Capacity", $"Mevcut kayıt sayısından ({existingEvent.Registrations.Count}) daha küçük bir kontenjan belirleyemezsiniz.");
             }
 
             if (ModelState.IsValid)

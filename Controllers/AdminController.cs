@@ -86,7 +86,42 @@ namespace KampusPortal.Controllers
             await _userManager.RemoveFromRolesAsync(user, currentRoles);
             await _userManager.AddToRoleAsync(user, newRole);
 
-            TempData["Success"] = $"{user.FullName} kullanıcısının rolü '{newRole}' olarak güncellendi. Değişikliğin etkili olması için kullanıcının çıkış yapıp tekrar giriş yapması gerekir.";
+            // YENİ: Kullanıcı Kulüp Yöneticisi'nden başka bir role geçiriliyorsa yönettiği kulüpleri boşa çıkar
+            var removedClubCount = 0;
+            if (newRole != Roles.KulupYoneticisi)
+            {
+                var managedClubs = await _context.Clubs
+                    .Where(c => c.ManagerId == user.Id)
+                    .ToListAsync();
+
+                foreach (var club in managedClubs)
+                {
+                    club.ManagerId = null;
+                }
+
+                if (managedClubs.Any())
+                {
+                    removedClubCount = managedClubs.Count;
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            // Teknik rol adını Türkçe görünür ada çeviriyoruz
+            var roleDisplayName = newRole switch
+            {
+                Roles.Ogrenci => "Öğrenci",
+                Roles.KulupYoneticisi => "Kulüp Yöneticisi",
+                Roles.SuperAdmin => "Süper Admin",
+                _ => newRole
+            };
+
+            var message = $"{user.FullName} kullanıcısının rolü '{roleDisplayName}' olarak güncellendi. Değişikliğin etkili olması için kullanıcının çıkış yapıp tekrar giriş yapması gerekir.";
+            if (removedClubCount > 0)
+            {
+                message += $" Yönettiği {removedClubCount} kulübün yöneticisi kaldırıldı.";
+            }
+
+            TempData["Success"] = message;
             return RedirectToAction(nameof(Index));
         }
 
@@ -129,6 +164,55 @@ namespace KampusPortal.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"{club.Name} kulübüne {manager.FullName} yönetici olarak atandı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Kullanıcı Silme (POST)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteUser(string userId)
+        {
+            var currentUserId = _userManager.GetUserId(User);
+            if (userId == currentUserId)
+            {
+                TempData["Error"] = "Kendi hesabınızı silemezsiniz.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                TempData["Error"] = "Kullanıcı bulunamadı.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Eğer bir kulübün yöneticisiyse önce o kulübün ManagerId alanını boşalt
+            var managedClubs = await _context.Clubs
+                .Where(c => c.ManagerId == userId)
+                .ToListAsync();
+            foreach (var club in managedClubs)
+            {
+                club.ManagerId = null;
+            }
+
+            // Etkinlik kayıtlarını sil
+            var registrations = await _context.EventRegistrations
+                .Where(r => r.UserId == userId)
+                .ToListAsync();
+            _context.EventRegistrations.RemoveRange(registrations);
+
+            await _context.SaveChangesAsync();
+
+            var result = await _userManager.DeleteAsync(user);
+            if (result.Succeeded)
+            {
+                TempData["Success"] = $"{user.FullName} hesabı silindi.";
+            }
+            else
+            {
+                TempData["Error"] = "Kullanıcı silinirken bir hata oluştu.";
+            }
+
             return RedirectToAction(nameof(Index));
         }
     }
