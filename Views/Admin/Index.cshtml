@@ -42,7 +42,7 @@
                         <th>Ad Soyad</th>
                         <th>E-posta</th>
                         <th>Mevcut Rol</th>
-                        <th class="text-end">Rol Değiştir</th>
+                        <th class="text-end">Rol Değiştir / İşlem</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -59,17 +59,18 @@
                             </td>
                             <td class="text-muted small">@user.Email</td>
                             <td>
+                                @* DEĞİŞTİ: Teknik rol adları yerine Türkçe görünür isimler *@
                                 @if (user.CurrentRole == Roles.SuperAdmin)
                                 {
-                                    <span class="badge rounded-pill text-bg-danger px-3 py-1">@user.CurrentRole</span>
+                                    <span class="badge rounded-pill text-bg-danger px-3 py-1">Süper Admin</span>
                                 }
                                 else if (user.CurrentRole == Roles.KulupYoneticisi)
                                 {
-                                    <span class="badge rounded-pill px-3 py-1" style="background: #eef2ff; color: #4f46e5;">@user.CurrentRole</span>
+                                    <span class="badge rounded-pill px-3 py-1" style="background: #eef2ff; color: #4f46e5;">Kulüp Yöneticisi</span>
                                 }
                                 else
                                 {
-                                    <span class="badge rounded-pill text-bg-secondary px-3 py-1">@user.CurrentRole</span>
+                                    <span class="badge rounded-pill text-bg-secondary px-3 py-1">Öğrenci</span>
                                 }
                             </td>
                             <td class="text-end">
@@ -88,6 +89,14 @@
                                         </select>
                                         <button type="submit" class="btn btn-sm rounded-pill px-3 text-white" style="background: #6941c6;">
                                             Kaydet
+                                        </button>
+                                    </form>
+
+                                    <form asp-action="DeleteUser" method="post" class="d-inline ms-1"
+                                          onsubmit="return confirm('Bu hesabı silmek istediğine emin misin?');">
+                                        <input type="hidden" name="userId" value="@user.UserId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                            Sil
                                         </button>
                                     </form>
                                 }

@@ -1,8 +1,10 @@
-﻿using KampusPortal.Models;
+﻿using KampusPortal.Data; // YENİ: ApplicationDbContext için eklendi
+using KampusPortal.Models;
 using KampusPortal.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore; // YENİ: ToListAsync() için eklendi
 
 namespace KampusPortal.Controllers
 {
@@ -10,13 +12,16 @@ namespace KampusPortal.Controllers
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ApplicationDbContext _context; // YENİ
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager,
+            ApplicationDbContext context) // YENİ
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _context = context; // YENİ
         }
 
         // GET: /Account/Register
@@ -108,7 +113,60 @@ namespace KampusPortal.Controllers
             return View(model);
         }
 
-       // /Account/Logout
+        // YENİ: GET /Account/Profile
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> Profile()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var roles = await _userManager.GetRolesAsync(user);
+            ViewBag.Role = roles.FirstOrDefault() ?? Roles.Ogrenci;
+
+            return View(user);
+        }
+
+        // YENİ: POST /Account/DeleteAccount
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteAccount()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            // Güvenlik: Süper Admin kendi hesabını buradan silemesin
+            if (await _userManager.IsInRoleAsync(user, Roles.SuperAdmin))
+            {
+                TempData["Error"] = "Süper Admin hesabı buradan silinemez.";
+                return RedirectToAction(nameof(Profile));
+            }
+
+            // Eğer kulüp yöneticisiyse yönettiği kulüplerin ManagerId'sini boşalt
+            var managedClubs = await _context.Clubs
+                .Where(c => c.ManagerId == user.Id)
+                .ToListAsync();
+            foreach (var club in managedClubs)
+            {
+                club.ManagerId = null;
+            }
+
+            // Etkinlik kayıtlarını sil
+            var registrations = await _context.EventRegistrations
+                .Where(r => r.UserId == user.Id)
+                .ToListAsync();
+            _context.EventRegistrations.RemoveRange(registrations);
+
+            await _context.SaveChangesAsync();
+
+            // Önce oturumu kapat, sonra hesabı sil
+            await _signInManager.SignOutAsync();
+            await _userManager.DeleteAsync(user);
+
+            TempData["Success"] = "Hesabınız başarıyla silindi.";
+            return RedirectToAction("Index", "Home");
+        }
 
         [HttpGet]
         public IActionResult AccessDenied()

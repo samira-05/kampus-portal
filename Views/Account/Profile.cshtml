@@ -1,0 +1,62 @@
+﻿@model KampusPortal.Models.ApplicationUser
+@using KampusPortal.Models
+
+@{
+    ViewData["Title"] = "Profilim";
+    var role = ViewBag.Role as string ?? Roles.Ogrenci;
+
+    // DEĞİŞTİ: Teknik rol adını Türkçe görünür ada çeviriyoruz
+    var roleDisplayName = role switch
+    {
+        Roles.SuperAdmin => "Süper Admin",
+        Roles.KulupYoneticisi => "Kulüp Yöneticisi",
+        Roles.Ogrenci => "Öğrenci",
+        _ => role
+    };
+}
+
+<div class="row justify-content-center my-4">
+    <div class="col-lg-6">
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger rounded-4 border-0 shadow-sm mb-3">
+                @TempData["Error"]
+            </div>
+        }
+
+        <div class="bg-white rounded-4 shadow-sm p-4 p-md-5" style="border: 1px solid rgba(99, 102, 241, 0.12);">
+            <h1 class="h4 fw-bold mb-3" style="color: #1e1b4b;">Profilim</h1>
+
+            <div class="mb-3">
+                <div class="small text-muted">Ad Soyad</div>
+                <div class="fw-semibold" style="color: #1e1b4b;">@Model.FullName</div>
+            </div>
+            <div class="mb-3">
+                <div class="small text-muted">E-posta</div>
+                <div class="fw-semibold" style="color: #1e1b4b;">@Model.Email</div>
+            </div>
+            <div class="mb-4">
+                <div class="small text-muted">Rol</div>
+                <span class="badge rounded-pill px-3 py-1" style="background: #eef2ff; color: #4f46e5;">
+                    @roleDisplayName
+                </span>
+            </div>
+
+            <hr class="my-4" style="opacity: 0.12;" />
+
+            @if (role != Roles.SuperAdmin)
+            {
+                <form asp-action="DeleteAccount" method="post"
+                      onsubmit="return confirm('Hesabını ve tüm etkinlik kayıtlarını kalıcı olarak silmek istediğine emin misin?');">
+                    <button type="submit" class="btn btn-outline-danger rounded-pill px-4">
+                        Hesabımı Sil
+                    </button>
+                </form>
+            }
+            else
+            {
+                <p class="text-muted small mb-0">Süper Admin hesabı silinemez.</p>
+            }
+        </div>
+    </div>
+</div>
