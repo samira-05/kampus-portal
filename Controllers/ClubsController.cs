@@ -1,6 +1,7 @@
 ﻿using KampusPortal.Data;
 using KampusPortal.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,12 @@ namespace KampusPortal.Controllers
     public class ClubsController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public ClubsController(ApplicationDbContext context)
+        public ClubsController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
         {
             _context = context;
+            _userManager = userManager;
         }
 
         //Index
@@ -57,14 +60,14 @@ namespace KampusPortal.Controllers
             return View(club);
         }
         //Create new club
-        [Authorize]
+        [Authorize(Roles = Roles.SuperAdmin)]
         [HttpGet]
         public IActionResult Create()
         {
             return View();
         }
 
-        [Authorize]
+        [Authorize(Roles = Roles.SuperAdmin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Club club)
@@ -79,7 +82,7 @@ namespace KampusPortal.Controllers
         }
 
         //Edit 
-        [Authorize]
+        [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
         [HttpGet]
         public async Task<IActionResult> Edit(int? id)
         {
@@ -88,19 +91,47 @@ namespace KampusPortal.Controllers
             var club = await _context.Clubs.FindAsync(id);
             if (club == null) return NotFound();
 
+            if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
+            {
+                var currentUserId = _userManager.GetUserId(User);
+                if (club.ManagerId != currentUserId)
+                {
+                    return Forbid();
+                }
+            }
+
             return View(club);
         }
 
-        [Authorize]
+        [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, Club club)
         {
             if (id != club.Id) return NotFound();
 
-            if(ModelState.IsValid)
+            // 1. Veritabanındaki GERÇEK kaydı bul (formdan gelen club.ManagerId'ye ASLA güvenme!)
+            var existingClub = await _context.Clubs.FindAsync(id);
+            if (existingClub == null) return NotFound();
+
+            // 2. Sahiplik kontrolü
+            if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
             {
-                _context.Update(club);
+                var currentUserId = _userManager.GetUserId(User);
+                if (existingClub.ManagerId != currentUserId)
+                {
+                    return Forbid();
+                }
+            }
+
+            if (ModelState.IsValid)
+            {
+                // 3. Sadece güncellenmesine izin verdiğin alanları değiştir
+                existingClub.Name = club.Name;
+                existingClub.Description = club.Description;
+                existingClub.Category = club.Category;
+                // existingClub.ManagerId'ye dokunmuyoruz!
+
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
@@ -108,7 +139,7 @@ namespace KampusPortal.Controllers
         }
 
         //Delete
-        [Authorize]
+        [Authorize(Roles = Roles.SuperAdmin)]
         [HttpGet]
         public async Task<ActionResult> Delete(int? id)
         {
@@ -123,7 +154,7 @@ namespace KampusPortal.Controllers
             return View(club);
         }
 
-        [Authorize]
+        [Authorize(Roles = Roles.SuperAdmin)]
         [HttpPost,ActionName("Delete")]
         [ValidateAntiForgeryToken]
 

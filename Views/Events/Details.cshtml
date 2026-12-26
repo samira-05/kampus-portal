@@ -1,7 +1,11 @@
 @model Event
+@using KampusPortal.Models
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
 
 @{
     ViewData["Title"] = Model.Title;
+    var currentUserId = UserManager.GetUserId(User);
 }
 
 <div class="row justify-content-center my-4">
@@ -42,9 +46,15 @@
             <hr class="my-4" style="opacity: 0.12;" />
 
             <div class="d-flex flex-wrap gap-2">
-                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn px-4 py-2 rounded-pill fw-semibold text-white" style="background: #6941c6;">
-                    Düzenle
-                </a>
+                @if (User.IsInRole(Roles.SuperAdmin) || (User.IsInRole(Roles.KulupYoneticisi) && Model.Club?.ManagerId == currentUserId))
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn px-4 py-2 rounded-pill fw-semibold text-white" style="background: #6941c6;">
+                        Düzenle
+                    </a>
+                    <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger px-4 py-2 rounded-pill">
+                        Sil
+                    </a>
+                }
                 <a asp-action="Index" class="btn btn-outline-secondary px-4 py-2 rounded-pill">
                     Listeye Dön
                 </a>

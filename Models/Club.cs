@@ -17,5 +17,7 @@ namespace KampusPortal.Models
         public string? Description { get; set; }
         public ClubCategory Category { get; set; }
         public List<Event> Events { get; set; } = new List<Event>();
+        public string? ManagerId { get; set; }
+        public ApplicationUser? Manager { get; set; }
     }
 }
