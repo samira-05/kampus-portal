@@ -43,6 +43,13 @@
                     <span asp-validation-for="Location" class="text-danger small"></span>
                 </div>
 
+                @* YENİ: Kontenjan giriş alanı *@
+                <div class="mb-3">
+                    <label asp-for="Capacity" class="form-label fw-semibold" style="color: #1e1b4b;">Kontenjan</label>
+                    <input asp-for="Capacity" type="number" min="1" max="1000" class="form-control rounded-3" />
+                    <span asp-validation-for="Capacity" class="text-danger small"></span>
+                </div>
+
                 <div class="mb-4">
                     <label asp-for="Description" class="form-label fw-semibold" style="color: #1e1b4b;">Açıklama</label>
                     <textarea asp-for="Description" rows="4" class="form-control rounded-3"></textarea>

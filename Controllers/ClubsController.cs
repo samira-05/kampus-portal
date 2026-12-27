@@ -168,5 +168,55 @@ namespace KampusPortal.Controllers
             }
             return RedirectToAction(nameof(Index));
         }
+
+        // YENİ 1: Kulübüm Paneli (Kulüp Yöneticisi)
+        [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
+        [HttpGet]
+        public async Task<IActionResult> MyClub()
+        {
+            var currentUserId = _userManager.GetUserId(User);
+
+            var clubsQuery = _context.Clubs
+                .Include(c => c.Events)
+                    .ThenInclude(e => e.Registrations)
+                .AsQueryable();
+
+            // Süper Admin tüm kulüpleri görebilir; Kulüp Yöneticisi sadece kendi kulübünü görür
+            if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
+            {
+                clubsQuery = clubsQuery.Where(c => c.ManagerId == currentUserId);
+            }
+
+            var myClubs = await clubsQuery.ToListAsync();
+            return View(myClubs);
+        }
+
+        // YENİ 2: Etkinlik Katılımcı Listesi (Sadece o kulübün yöneticisi ve Süper Admin)
+        [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
+        [HttpGet]
+        public async Task<IActionResult> Participants(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var eventItem = await _context.Events
+                .Include(e => e.Club)
+                .Include(e => e.Registrations)
+                    .ThenInclude(r => r.User)
+                .FirstOrDefaultAsync(e => e.Id == id);
+
+            if (eventItem == null) return NotFound();
+
+            // Yetki kontrolü: Başka kulübün yöneticisi URL'den ID değiştirerek katılımcıları göremesin (IDOR koruması)
+            if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
+            {
+                var currentUserId = _userManager.GetUserId(User);
+                if (eventItem.Club == null || eventItem.Club.ManagerId != currentUserId)
+                {
+                    return Forbid();
+                }
+            }
+
+            return View(eventItem);
+        }
     }
 }

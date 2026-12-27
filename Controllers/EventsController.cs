@@ -13,6 +13,9 @@ namespace KampusPortal.Controllers
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
 
+        // Aynı anda sadece 1 kayıt işleminin kontenjan kontrolü ve ekleme yapmasını sağlar
+        private static readonly SemaphoreSlim _registerLock = new(1, 1);
+
         public EventsController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
         {
             _context = context;
@@ -24,6 +27,7 @@ namespace KampusPortal.Controllers
         {
             var events = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations)
                 .ToListAsync();
             return View(events);
         }
@@ -35,11 +39,122 @@ namespace KampusPortal.Controllers
 
             var eventItem = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations)
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (eventItem == null) return NotFound();
 
+            var currentUserId = _userManager.GetUserId(User);
+            ViewBag.IsRegistered = currentUserId != null &&
+                eventItem.Registrations.Any(r => r.UserId == currentUserId);
+
             return View(eventItem);
+        }
+
+        // Race Condition korumalı kayıt (SemaphoreSlim + Transaction)
+        [Authorize(Roles = Roles.Ogrenci)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(int id)
+        {
+            var currentUserId = _userManager.GetUserId(User);
+            if (currentUserId == null) return Challenge();
+
+            await _registerLock.WaitAsync();
+            try
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                var eventItem = await _context.Events
+                    .Include(e => e.Registrations)
+                    .FirstOrDefaultAsync(e => e.Id == id);
+
+                if (eventItem == null) return NotFound();
+
+                // 1. Kontrol: Geçmiş etkinliğe kayıt olunamaz
+                if (eventItem.EventDate < DateTime.Now)
+                {
+                    TempData["Error"] = "Geçmiş bir etkinliğe kayıt olamazsınız.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                // 2. Kontrol: Zaten kayıtlı mı?
+                if (eventItem.Registrations.Any(r => r.UserId == currentUserId))
+                {
+                    TempData["Error"] = "Bu etkinliğe zaten kayıtlısınız.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                // 3. Kontrol: Kontenjan doldu mu?
+                if (eventItem.Registrations.Count >= eventItem.Capacity)
+                {
+                    TempData["Error"] = "Bu etkinliğin kontenjanı dolmuştur.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                var registration = new EventRegistration
+                {
+                    EventId = id,
+                    UserId = currentUserId,
+                    RegisteredAt = DateTime.Now
+                };
+
+                _context.EventRegistrations.Add(registration);
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                TempData["Success"] = "Etkinliğe başarıyla kayıt oldunuz!";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Error"] = "Bu etkinliğe zaten kayıtlısınız.";
+            }
+            finally
+            {
+                _registerLock.Release();
+            }
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // Sadece Öğrenci rolü kaydını iptal edebilir
+        [Authorize(Roles = Roles.Ogrenci)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelRegistration(int id)
+        {
+            var currentUserId = _userManager.GetUserId(User);
+            if (currentUserId == null) return Challenge();
+
+            var registration = await _context.EventRegistrations
+                .FirstOrDefaultAsync(r => r.EventId == id && r.UserId == currentUserId);
+
+            if (registration == null)
+            {
+                TempData["Error"] = "Bu etkinliğe ait bir kaydınız bulunamadı.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            _context.EventRegistrations.Remove(registration);
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Etkinlik kaydınız iptal edildi.";
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // "Etkinliklerim" sayfası sadece Öğrenci rolüne özel
+        [Authorize(Roles = Roles.Ogrenci)]
+        public async Task<IActionResult> MyEvents()
+        {
+            var currentUserId = _userManager.GetUserId(User);
+            var myRegistrations = await _context.EventRegistrations
+                .Include(r => r.Event)
+                    .ThenInclude(e => e!.Club)
+                .Where(r => r.UserId == currentUserId && r.Event!.EventDate >= DateTime.Now)
+                .OrderBy(r => r.Event!.EventDate)
+                .ToListAsync();
+
+            return View(myRegistrations);
         }
 
         // Create (GET)
@@ -54,7 +169,6 @@ namespace KampusPortal.Controllers
                 clubsQuery = clubsQuery.Where(c => c.ManagerId == currentUserId);
             }
 
-            // Düzeltme 1: _context.Clubs yerine filtrelenmiş clubsQuery verildi
             ViewBag.Clubs = new SelectList(clubsQuery, "Id", "Name");
             return View();
         }
@@ -65,7 +179,6 @@ namespace KampusPortal.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Event eventItem)
         {
-            // Sahiplik kontrolü
             if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
             {
                 var currentUserId = _userManager.GetUserId(User);
@@ -76,7 +189,6 @@ namespace KampusPortal.Controllers
                 }
             }
 
-            // Düzeltme 3: Yeni etkinlik oluştururken geçmiş tarih engeli
             if (eventItem.EventDate < DateTime.Now)
             {
                 ModelState.AddModelError("EventDate", "Etkinlik tarihi geçmiş bir tarih olamaz.");
@@ -89,7 +201,6 @@ namespace KampusPortal.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Hata olup sayfa tekrar dönerse dropdown'ı filtreli doldur
             var clubsQuery = _context.Clubs.AsQueryable();
             if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
             {
@@ -136,9 +247,9 @@ namespace KampusPortal.Controllers
         {
             if (id != eventItem.Id) return NotFound();
 
-            // AsNoTracking() kaldırıldı ki mevcut kaydı güvenli şekilde güncelleyebilelim
             var existingEvent = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations)
                 .FirstOrDefaultAsync(e => e.Id == id);
 
             if (existingEvent == null) return NotFound();
@@ -149,13 +260,11 @@ namespace KampusPortal.Controllers
             {
                 var currentUserId = _userManager.GetUserId(User);
 
-                // 1. Kontrol: Düzenlenen mevcut etkinlik gerçekten bu yöneticinin kulübüne mi ait?
                 if (existingEvent.Club == null || existingEvent.Club.ManagerId != currentUserId)
                 {
                     return Forbid();
                 }
 
-                // 2. Kontrol: Formdan gönderilen ClubId de bu yöneticinin kulübüne mi ait?
                 var targetClub = await _context.Clubs.FindAsync(eventItem.ClubId);
                 if (targetClub == null || targetClub.ManagerId != currentUserId)
                 {
@@ -170,13 +279,18 @@ namespace KampusPortal.Controllers
                 ModelState.AddModelError("EventDate", "Etkinlik tarihi geçmiş bir tarih olamaz.");
             }
 
+            if (eventItem.Capacity < existingEvent.Registrations.Count)
+            {
+                ModelState.AddModelError("Capacity", $"Mevcut kayıt sayısından ({existingEvent.Registrations.Count}) daha küçük bir kontenjan belirleyemezsiniz.");
+            }
+
             if (ModelState.IsValid)
             {
-                // Düzeltme 2: _context.Update(eventItem) yerine sadece izin verilen alanlar güncelleniyor
                 existingEvent.Title = eventItem.Title;
                 existingEvent.Description = eventItem.Description;
                 existingEvent.EventDate = eventItem.EventDate;
                 existingEvent.Location = eventItem.Location;
+                existingEvent.Capacity = eventItem.Capacity;
                 existingEvent.ClubId = eventItem.ClubId;
 
                 await _context.SaveChangesAsync();
@@ -195,6 +309,7 @@ namespace KampusPortal.Controllers
 
             var eventItem = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations) // YENİ: Kayıtlı öğrenci sayısını ve silme uyarısını göstermek için
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (eventItem == null) return NotFound();

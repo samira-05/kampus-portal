@@ -1,0 +1,60 @@
+﻿@model IEnumerable<KampusPortal.Models.EventRegistration>
+
+@{
+    ViewData["Title"] = "Etkinliklerim";
+}
+
+<div class="my-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1" style="color: #1e1b4b;">Etkinliklerim</h1>
+            <p class="text-muted small mb-0">Kayıt olduğun yaklaşan etkinlikler</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">
+            Tüm Etkinlikler
+        </a>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="bg-white rounded-4 shadow-sm p-5 text-center" style="border: 1px solid rgba(99, 102, 241, 0.12);">
+            <p class="text-muted mb-3">Henüz yaklaşan bir etkinliğe kayıtlı değilsin.</p>
+            <a asp-action="Index" class="btn px-4 py-2 rounded-pill fw-semibold text-white" style="background: #6941c6;">
+                Etkinlikleri Keşfet
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var item in Model)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="bg-white rounded-4 shadow-sm p-4 h-100 d-flex flex-column" style="border: 1px solid rgba(99, 102, 241, 0.12);">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <span class="badge rounded-pill px-3 py-2" style="background: #eef2ff; color: #4f46e5; font-weight: 600;">
+                                @(item.Event?.Club?.Name ?? "Kulüp")
+                            </span>
+                            <span class="text-muted small">🕒 @item.Event?.EventDate.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+
+                        <h2 class="h5 fw-bold mb-2" style="color: #1e1b4b;">@item.Event?.Title</h2>
+                        <div class="text-muted small mb-3">📍 @item.Event?.Location</div>
+                        <div class="text-muted small mb-4">Kayıt tarihi: @item.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</div>
+
+                        <div class="mt-auto d-flex gap-2">
+                            <a asp-action="Details" asp-route-id="@item.EventId" class="btn btn-sm px-3 py-2 rounded-pill fw-semibold text-white" style="background: #6941c6;">
+                                Detay
+                            </a>
+                            <form asp-action="CancelRegistration" asp-route-id="@item.EventId" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-danger px-3 py-2 rounded-pill">
+                                    İptal Et
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

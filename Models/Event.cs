@@ -16,13 +16,18 @@ namespace KampusPortal.Models
         public DateTime EventDate { get; set; }
 
         [Required(ErrorMessage = "Etkinlik yeri zorunludur.")]
-        [StringLength(100, ErrorMessage = "Etkinlik yeri en fazla 100 karakter olabilir")]
+        [StringLength(100, ErrorMessage = "Etkinlik yeri en fazla 100 karakter olabilir.")]
         public string Location { get; set; } = string.Empty;
+
+        [Range(1, 1000, ErrorMessage = "Kontenjan en az 1 olmalıdır.")]
+        [Display(Name = "Kontenjan")]
+        public int Capacity { get; set; }
 
         public int ClubId { get; set; }
 
         public Club? Club { get; set; }
 
+        public ICollection<EventRegistration> Registrations { get; set; } = new List<EventRegistration>();
     }
 }
 
