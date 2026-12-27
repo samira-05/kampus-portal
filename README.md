@@ -56,7 +56,7 @@ KampüsPortal, üniversite öğrencilerinin ilgi alanlarına göre topluluklara 
 ```mermaid
 erDiagram
     direction LR
-    AspNetUsers ||--o{ Clubs : "yönetir"
+    AspNetUsers |o--o{ Clubs : "yönetir"
     Clubs ||--o{ Events : "düzenler"
     AspNetUsers ||--o{ EventRegistrations : "kayıt olur"
     Events ||--o{ EventRegistrations : "kayıt alır"
