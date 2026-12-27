@@ -179,10 +179,13 @@ namespace KampusPortal.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Event eventItem)
         {
+            // YENİ (Audit Log): Kulüp adını hem yetki kontrolünde hem log detayında tekrar sorgulamadan kullanmak için
+            Club? club = null;
+
             if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
             {
                 var currentUserId = _userManager.GetUserId(User);
-                var club = await _context.Clubs.FindAsync(eventItem.ClubId);
+                club = await _context.Clubs.FindAsync(eventItem.ClubId);
                 if (club == null || club.ManagerId != currentUserId)
                 {
                     return Forbid();
@@ -196,7 +199,19 @@ namespace KampusPortal.Controllers
 
             if (ModelState.IsValid)
             {
+                // YENİ (Audit Log): Süper Admin oluşturuyorsa yukarıdaki blok çalışmadığı için kulüp adını burada alırız
+                club ??= await _context.Clubs.FindAsync(eventItem.ClubId);
+
                 _context.Events.Add(eventItem);
+
+                // YENİ (Audit Log): Yeni etkinlik oluşturma kaydı
+                await AddAuditLogAsync(
+                    "Oluşturma",
+                    "Etkinlik",
+                    eventItem.Title,
+                    $"Kulüp: {club?.Name ?? "-"}, Tarih: {eventItem.EventDate:dd.MM.yyyy HH:mm}, Kontenjan: {eventItem.Capacity}"
+                );
+
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
@@ -255,6 +270,8 @@ namespace KampusPortal.Controllers
             if (existingEvent == null) return NotFound();
 
             var clubsQuery = _context.Clubs.AsQueryable();
+            // YENİ (Audit Log): Etkinliğin kulübü değiştiyse yeni kulüp adını tekrar sorgulamamak için dışarıda tuttuk
+            Club? targetClub = null;
 
             if (User.IsInRole(Roles.KulupYoneticisi) && !User.IsInRole(Roles.SuperAdmin))
             {
@@ -265,7 +282,7 @@ namespace KampusPortal.Controllers
                     return Forbid();
                 }
 
-                var targetClub = await _context.Clubs.FindAsync(eventItem.ClubId);
+                targetClub = await _context.Clubs.FindAsync(eventItem.ClubId);
                 if (targetClub == null || targetClub.ManagerId != currentUserId)
                 {
                     return Forbid();
@@ -286,12 +303,38 @@ namespace KampusPortal.Controllers
 
             if (ModelState.IsValid)
             {
+                // YENİ (Audit Log): Eski ve yeni değerleri karşılaştırarak sadece değişen alanları log detayına yazıyoruz
+                var changes = new List<string>();
+                if (existingEvent.Title != eventItem.Title)
+                    changes.Add($"Başlık: '{existingEvent.Title}' → '{eventItem.Title}'");
+                if (existingEvent.EventDate != eventItem.EventDate)
+                    changes.Add($"Tarih: {existingEvent.EventDate:dd.MM.yyyy HH:mm} → {eventItem.EventDate:dd.MM.yyyy HH:mm}");
+                if (existingEvent.Location != eventItem.Location)
+                    changes.Add($"Konum: '{existingEvent.Location}' → '{eventItem.Location}'");
+                if (existingEvent.Capacity != eventItem.Capacity)
+                    changes.Add($"Kontenjan: {existingEvent.Capacity} → {eventItem.Capacity}");
+                if (existingEvent.ClubId != eventItem.ClubId)
+                {
+                    targetClub ??= await _context.Clubs.FindAsync(eventItem.ClubId);
+                    changes.Add($"Kulüp: '{existingEvent.Club?.Name ?? "-"}' → '{targetClub?.Name ?? "-"}'");
+                }
+                if (existingEvent.Description != eventItem.Description)
+                    changes.Add("Açıklama güncellendi");
+
                 existingEvent.Title = eventItem.Title;
                 existingEvent.Description = eventItem.Description;
                 existingEvent.EventDate = eventItem.EventDate;
                 existingEvent.Location = eventItem.Location;
                 existingEvent.Capacity = eventItem.Capacity;
                 existingEvent.ClubId = eventItem.ClubId;
+
+                // YENİ (Audit Log): Düzenleme kaydını etkinlik güncellemesiyle aynı anda kaydeder
+                await AddAuditLogAsync(
+                    "Düzenleme",
+                    "Etkinlik",
+                    existingEvent.Title,
+                    changes.Count > 0 ? string.Join(", ", changes) : "Değişiklik yapılmadan kaydedildi"
+                );
 
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
@@ -309,7 +352,7 @@ namespace KampusPortal.Controllers
 
             var eventItem = await _context.Events
                 .Include(e => e.Club)
-                .Include(e => e.Registrations) // YENİ: Kayıtlı öğrenci sayısını ve silme uyarısını göstermek için
+                .Include(e => e.Registrations)
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (eventItem == null) return NotFound();
@@ -332,8 +375,10 @@ namespace KampusPortal.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
+            // YENİ (Audit Log): Silinen etkinlikteki kayıtlı öğrenci sayısını log detayında görmek için Registrations Include edildi
             var eventItem = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations)
                 .FirstOrDefaultAsync(e => e.Id == id);
 
             if (eventItem == null) return NotFound();
@@ -347,9 +392,35 @@ namespace KampusPortal.Controllers
                 }
             }
 
+            // YENİ (Audit Log): Etkinlik silinmeden önce snapshot bilgileriyle log satırı eklenir
+            await AddAuditLogAsync(
+                "Silme",
+                "Etkinlik",
+                eventItem.Title,
+                $"Kulüp: {eventItem.Club?.Name ?? "-"}, Tarih: {eventItem.EventDate:dd.MM.yyyy HH:mm}, Kayıtlı öğrenci: {eventItem.Registrations.Count}"
+            );
+
             _context.Events.Remove(eventItem);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
+        }
+
+        // YENİ (Audit Log): Oturumdaki kullanıcının ad/e-posta snapshot'ını alıp AuditLogs tablosuna ekler.
+        // SaveChangesAsync burada çağrılmaz; asıl işlemle birlikte tek seferde kaydedilir.
+        private async Task AddAuditLogAsync(string action, string targetType, string targetName, string details)
+        {
+            var currentUser = await _userManager.GetUserAsync(User);
+
+            _context.AuditLogs.Add(new AuditLog
+            {
+                Action = action,
+                TargetType = targetType,
+                TargetName = targetName,
+                ActorName = currentUser?.FullName ?? User.Identity?.Name ?? "Bilinmeyen Kullanıcı",
+                ActorEmail = currentUser?.Email ?? "-",
+                Details = details,
+                CreatedAt = DateTime.Now
+            });
         }
     }
 }
