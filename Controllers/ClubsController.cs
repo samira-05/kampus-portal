@@ -19,7 +19,7 @@ namespace KampusPortal.Controllers
             _userManager = userManager;
         }
 
-        //Index
+        // Index
         public async Task<IActionResult> Index(string searchString, ClubCategory? categoryFilter)
         {
             ViewBag.Categories = new SelectList(Enum.GetValues(typeof(ClubCategory)), categoryFilter);
@@ -41,7 +41,7 @@ namespace KampusPortal.Controllers
             return View(clubs);
         }
 
-        //Details
+        // Details
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null)
@@ -59,7 +59,8 @@ namespace KampusPortal.Controllers
             }
             return View(club);
         }
-        //Create new club
+
+        // Create new club
         [Authorize(Roles = Roles.SuperAdmin)]
         [HttpGet]
         public IActionResult Create()
@@ -72,16 +73,25 @@ namespace KampusPortal.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Club club)
         {
-            if(ModelState.IsValid)
+            if (ModelState.IsValid)
             {
                 _context.Clubs.Add(club);
+
+                // YENİ (Audit Log): Kulüp oluşturma kaydını ekleme işlemiyle aynı SaveChangesAsync içinde yazar
+                await AddAuditLogAsync(
+                    "Oluşturma",
+                    "Kulüp",
+                    club.Name,
+                    $"Kategori: {club.Category}"
+                );
+
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
             return View(club);
         }
 
-        //Edit 
+        // Edit
         [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
         [HttpGet]
         public async Task<IActionResult> Edit(int? id)
@@ -126,11 +136,28 @@ namespace KampusPortal.Controllers
 
             if (ModelState.IsValid)
             {
+                // YENİ (Audit Log): Hangi alanların değiştiğini karşılaştırmak için eski değerleri saklıyoruz
+                var changes = new List<string>();
+                if (existingClub.Name != club.Name)
+                    changes.Add($"Ad: '{existingClub.Name}' → '{club.Name}'");
+                if (existingClub.Category != club.Category)
+                    changes.Add($"Kategori: {existingClub.Category} → {club.Category}");
+                if (existingClub.Description != club.Description)
+                    changes.Add("Açıklama güncellendi");
+
                 // 3. Sadece güncellenmesine izin verdiğin alanları değiştir
                 existingClub.Name = club.Name;
                 existingClub.Description = club.Description;
                 existingClub.Category = club.Category;
                 // existingClub.ManagerId'ye dokunmuyoruz!
+
+                // YENİ (Audit Log): Düzenleme kaydını kulüp güncellemesiyle aynı anda kaydeder
+                await AddAuditLogAsync(
+                    "Düzenleme",
+                    "Kulüp",
+                    existingClub.Name,
+                    changes.Count > 0 ? string.Join(", ", changes) : "Değişiklik yapılmadan kaydedildi"
+                );
 
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
@@ -138,7 +165,7 @@ namespace KampusPortal.Controllers
             return View(club);
         }
 
-        //Delete
+        // Delete
         [Authorize(Roles = Roles.SuperAdmin)]
         [HttpGet]
         public async Task<ActionResult> Delete(int? id)
@@ -155,21 +182,34 @@ namespace KampusPortal.Controllers
         }
 
         [Authorize(Roles = Roles.SuperAdmin)]
-        [HttpPost,ActionName("Delete")]
+        [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
-
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var club = await _context.Clubs.FindAsync(id);
-            if(club != null)
+            // YENİ (Audit Log): Silinen kulübe bağlı kaç etkinlik olduğunu log detayına yazmak için Events Include edildi
+            var club = await _context.Clubs
+                .Include(c => c.Events)
+                .FirstOrDefaultAsync(c => c.Id == id);
+
+            if (club != null)
             {
+                var eventCount = club.Events.Count;
+
+                // YENİ (Audit Log): Kulüp silinmeden önce snapshot bilgileriyle log satırı eklenir
+                await AddAuditLogAsync(
+                    "Silme",
+                    "Kulüp",
+                    club.Name,
+                    $"Kategori: {club.Category}, Bağlı etkinlik sayısı: {eventCount}"
+                );
+
                 _context.Clubs.Remove(club);
                 await _context.SaveChangesAsync();
             }
             return RedirectToAction(nameof(Index));
         }
 
-        // YENİ 1: Kulübüm Paneli (Kulüp Yöneticisi)
+        // Kulübüm Paneli (Kulüp Yöneticisi)
         [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
         [HttpGet]
         public async Task<IActionResult> MyClub()
@@ -191,7 +231,7 @@ namespace KampusPortal.Controllers
             return View(myClubs);
         }
 
-        // YENİ 2: Etkinlik Katılımcı Listesi (Sadece o kulübün yöneticisi ve Süper Admin)
+        // Etkinlik Katılımcı Listesi (Sadece o kulübün yöneticisi ve Süper Admin)
         [Authorize(Roles = Roles.SuperAdmin + "," + Roles.KulupYoneticisi)]
         [HttpGet]
         public async Task<IActionResult> Participants(int? id)
@@ -217,6 +257,24 @@ namespace KampusPortal.Controllers
             }
 
             return View(eventItem);
+        }
+
+        // YENİ (Audit Log): Oturumdaki kullanıcının ad/e-posta snapshot'ını alıp AuditLogs tablosuna ekler.
+        // SaveChangesAsync burada çağrılmaz; çağıran action'daki asıl işlemle birlikte tek seferde kaydedilir.
+        private async Task AddAuditLogAsync(string action, string targetType, string targetName, string details)
+        {
+            var currentUser = await _userManager.GetUserAsync(User);
+
+            _context.AuditLogs.Add(new AuditLog
+            {
+                Action = action,
+                TargetType = targetType,
+                TargetName = targetName,
+                ActorName = currentUser?.FullName ?? User.Identity?.Name ?? "Bilinmeyen Kullanıcı",
+                ActorEmail = currentUser?.Email ?? "-",
+                Details = details,
+                CreatedAt = DateTime.Now
+            });
         }
     }
 }
