@@ -53,13 +53,13 @@ KampüsPortal, üniversite öğrencilerinin ilgi alanlarına göre topluluklara 
 - **Sürüm Kontrolü:** Git & GitHub
 
 ## Veritabanı Mimarisi
-
 ```mermaid
 erDiagram
-    AspNetUsers ||--o{ Clubs : "yönetir (ManagerId)"
-    Clubs ||--o{ Events : "düzenler (ClubId)"
-    AspNetUsers ||--o{ EventRegistrations : "kayıt olur (UserId)"
-    Events ||--o{ EventRegistrations : "kayıt alır (EventId)"
+    direction LR
+    AspNetUsers ||--o{ Clubs : "yönetir"
+    Clubs ||--o{ Events : "düzenler"
+    AspNetUsers ||--o{ EventRegistrations : "kayıt olur"
+    Events ||--o{ EventRegistrations : "kayıt alır"
 
     AspNetUsers {
         string Id PK
@@ -70,25 +70,22 @@ erDiagram
     Clubs {
         int Id PK
         string Name
-        string Description
         enum Category
-        string ManagerId FK "Nullable"
+        string ManagerId FK
     }
 
     Events {
         int Id PK
         string Title
-        string Description
         datetime EventDate
-        string Location
         int Capacity
         int ClubId FK
     }
 
     EventRegistrations {
         int Id PK
-        int EventId FK "Unique(EventId, UserId)"
-        string UserId FK "Unique(EventId, UserId)"
+        int EventId FK
+        string UserId FK
         datetime RegisteredAt
     }
 
@@ -103,6 +100,7 @@ erDiagram
         datetime CreatedAt
     }
 ```
+
 
 > **Not:** `AuditLogs` tablosu bilinçli olarak *Foreign Key* içermez; silinen kullanıcı veya kayıtlardan sonra işlem geçmişinin korunması için snapshot (metin) yapısıyla çalışır.
 
