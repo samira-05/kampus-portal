@@ -249,7 +249,7 @@ namespace KampusPortal.Controllers
 
             var existingEvent = await _context.Events
                 .Include(e => e.Club)
-                .Include(e => e.Registrations) // YENİ: Mevcut kayıt sayısını kontrol etmek için
+                .Include(e => e.Registrations)
                 .FirstOrDefaultAsync(e => e.Id == id);
 
             if (existingEvent == null) return NotFound();
@@ -279,7 +279,6 @@ namespace KampusPortal.Controllers
                 ModelState.AddModelError("EventDate", "Etkinlik tarihi geçmiş bir tarih olamaz.");
             }
 
-            // YENİ: Mevcut kayıt sayısından küçük kontenjan girilemez
             if (eventItem.Capacity < existingEvent.Registrations.Count)
             {
                 ModelState.AddModelError("Capacity", $"Mevcut kayıt sayısından ({existingEvent.Registrations.Count}) daha küçük bir kontenjan belirleyemezsiniz.");
@@ -310,6 +309,7 @@ namespace KampusPortal.Controllers
 
             var eventItem = await _context.Events
                 .Include(e => e.Club)
+                .Include(e => e.Registrations) // YENİ: Kayıtlı öğrenci sayısını ve silme uyarısını göstermek için
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (eventItem == null) return NotFound();
