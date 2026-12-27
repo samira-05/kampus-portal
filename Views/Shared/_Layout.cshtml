@@ -1,5 +1,4 @@
-﻿@* YENİ: Roles sabitlerine erişebilmek için eklendi *@
-@using KampusPortal.Models
+﻿@using KampusPortal.Models
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -22,10 +21,10 @@
         var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
     }
 
-    <header class="pt-3 pb-2">
-        <nav class="navbar navbar-expand-md navbar-light bg-white border-bottom box-shadow mb-3">
+    <header class="mb-3">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm">
             <div class="container">
-                <a class="navbar-brand d-inline-flex align-items-center gap-2 fw-bold" asp-controller="Home" asp-action="Index" style="letter-spacing: -0.02em;">
+                <a class="navbar-brand d-inline-flex align-items-center gap-2 fw-bold text-nowrap" asp-controller="Home" asp-action="Index" style="letter-spacing: -0.02em;">
                     <span class="d-inline-flex align-items-center justify-content-center rounded-circle"
                           style="width: 34px; height: 34px; background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%); box-shadow: 0 6px 14px rgba(124, 58, 237, 0.2);">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -43,43 +42,39 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
 
-                <div class="collapse navbar-collapse justify-content-end mt-3 mt-md-0" id="kpNavbar">
-                    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2">
+                <div class="collapse navbar-collapse justify-content-end mt-3 mt-lg-0" id="kpNavbar">
+                    <div class="d-flex flex-column flex-lg-row align-items-start align-items-lg-center gap-1 gap-xl-2">
                         <a asp-controller="Home" asp-action="Index"
-                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
                             <i class="bi bi-house-door-fill"></i>
                             <span>Ana Sayfa</span>
                         </a>
 
-                        @* DEĞİŞTİ: MyClub sayfasındayken ikisi birden aktif görünmesin diye currentAction != "MyClub" eklendi *@
                         <a asp-controller="Clubs" asp-action="Index"
-                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" && currentAction != "MyClub" ? "active" : "")">
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap @(currentController == "Clubs" && currentAction != "MyClub" ? "active" : "")">
                             <i class="bi bi-people-fill"></i>
                             <span>Kulüpler</span>
                         </a>
 
-                        @* DEĞİŞTİ: MyEvents sayfasındayken ikisi birden aktif görünmesin diye currentAction != "MyEvents" eklendi *@
                         <a asp-controller="Events" asp-action="Index"
-                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" && currentAction != "MyEvents" ? "active" : "")">
+                           class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap @(currentController == "Events" && currentAction != "MyEvents" ? "active" : "")">
                             <i class="bi bi-calendar-event-fill"></i>
                             <span>Etkinlikler</span>
                         </a>
 
-                        @* DEĞİŞTİ: Diğer linklerle aynı hizada olsun diye <li> kaldırıldı, kp-nav-link stili verildi *@
-                        @if (User.IsInRole(Roles.Ogrenci) == true)
+                        @if (User.IsInRole(Roles.Ogrenci))
                         {
                             <a asp-controller="Events" asp-action="MyEvents"
-                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Events" && currentAction == "MyEvents" ? "active" : "")">
+                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap @(currentController == "Events" && currentAction == "MyEvents" ? "active" : "")">
                                 <i class="bi bi-bookmark-check-fill"></i>
                                 <span>Etkinliklerim</span>
                             </a>
                         }
 
-                        @* YENİ: Sadece Kulüp Yöneticisi ve Süper Admin için Kulübüm linki *@
                         @if (User.IsInRole(Roles.KulupYoneticisi) || User.IsInRole(Roles.SuperAdmin))
                         {
                             <a asp-controller="Clubs" asp-action="MyClub"
-                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Clubs" && currentAction == "MyClub" ? "active" : "")">
+                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap @(currentController == "Clubs" && currentAction == "MyClub" ? "active" : "")">
                                 <i class="bi bi-kanban-fill"></i>
                                 <span>Kulübüm</span>
                             </a>
@@ -88,13 +83,13 @@
                         @if (User.IsInRole(Roles.SuperAdmin))
                         {
                             <a asp-controller="Admin" asp-action="Index"
-                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 @(currentController == "Admin" ? "active" : "")">
+                               class="kp-nav-link text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap @(currentController == "Admin" ? "active" : "")">
                                 <i class="bi bi-shield-lock-fill"></i>
                                 <span>Admin</span>
                             </a>
                         }
 
-                        <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 pt-2 pt-md-0 border-top border-md-0 ms-md-2">
+                        <div class="kp-auth-group">
                             <partial name="_LoginPartial" />
                         </div>
                     </div>

@@ -3,28 +3,34 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
 
-<ul class="navbar-nav">
+<div class="d-flex flex-column flex-lg-row align-items-start align-items-lg-center gap-2">
     @if (SignInManager.IsSignedIn(User))
     {
         var currentUser = await UserManager.GetUserAsync(User);
-        <li class="nav-item">
-            <a class="nav-link text-dark fw-semibold" asp-controller="Account" asp-action="Profile" title="Profilim">
-                Merhaba, @(currentUser?.FullName ?? User.Identity?.Name)
-            </a>
-        </li>
-        <li class="nav-item">
-            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                <button type="submit" class="nav-link btn btn-link text-dark">Çıkış Yap</button>
-            </form>
-        </li>
+        var displayName = currentUser?.FullName ?? User.Identity?.Name ?? "Profilim";
+
+        <a class="kp-btn-ghost text-decoration-none d-inline-flex align-items-center gap-2 text-nowrap"
+           asp-controller="Account" asp-action="Profile" title="Profilim"
+           style="background: #f8f7ff; color: var(--kp-navy);">
+            <i class="bi bi-person-circle" style="color: #6941c6;"></i>
+            <span class="text-truncate" style="max-width: 170px;">@displayName</span>
+        </a>
+
+        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline m-0">
+            <button type="submit" class="kp-btn-ghost kp-btn-danger-ghost text-nowrap">
+                Çıkış Yap
+            </button>
+        </form>
     }
     else
     {
-        <li class="nav-item">
-            <a class="nav-link text-dark" asp-controller="Account" asp-action="Register">Kayıt Ol</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Giriş Yap</a>
-        </li>
+        <a class="kp-btn-ghost text-decoration-none text-nowrap"
+           asp-controller="Account" asp-action="Login">
+            Giriş Yap
+        </a>
+        <a class="kp-btn-purple text-decoration-none text-nowrap"
+           asp-controller="Account" asp-action="Register">
+            Kayıt Ol
+        </a>
     }
-</ul>
+</div>

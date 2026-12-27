@@ -8,6 +8,8 @@
     --kp-text: #22264b;
     --kp-muted: #5d6285;
     --kp-border: #dcd6f0;
+    --kp-purple: #6941c6;
+    --kp-purple-hover: #5b35b3;
     --kp-coral-start: #f48656;
     --kp-coral-end: #e26440;
     --kp-shadow-soft: 0 14px 34px rgba(24, 27, 61, 0.08);
@@ -85,8 +87,8 @@ body.kp-body {
 .kp-nav-link {
     color: var(--kp-text);
     font-weight: 600;
-    font-size: 0.92rem;
-    padding: 0.48rem 0.95rem;
+    font-size: 0.89rem;
+    padding: 0.46rem 0.82rem;
     border-radius: 999px;
     transition: all 0.18s ease;
 }
@@ -101,6 +103,25 @@ body.kp-body {
         color: #ffffff;
         box-shadow: 0 6px 16px rgba(233, 123, 88, 0.28);
     }
+
+.kp-auth-group {
+    border-top: 1px solid var(--kp-border);
+    padding-top: 0.65rem;
+    margin-top: 0.4rem;
+    width: 100%;
+}
+
+@media (min-width: 992px) {
+    .kp-auth-group {
+        border-top: none;
+        border-left: 1px solid var(--kp-border);
+        padding-top: 0;
+        padding-left: 0.75rem;
+        margin-top: 0;
+        margin-left: 0.4rem;
+        width: auto;
+    }
+}
 
 .kp-profile-pill {
     width: 34px;
@@ -156,26 +177,6 @@ body.kp-body {
     line-height: 1.2;
 }
 
-.kp-cat-teknoloji {
-    background-color: #e3f1f8;
-    color: #266785;
-}
-
-.kp-cat-sanat {
-    background-color: #fbe8e2;
-    color: #a45139;
-}
-
-.kp-cat-spor {
-    background-color: #e5ecfb;
-    color: #365696;
-}
-
-.kp-cat-sosyal {
-    background-color: #e4f4ea;
-    color: #2c7049;
-}
-
 .kp-date-badge {
     width: 48px;
     height: 52px;
@@ -200,6 +201,26 @@ body.kp-body {
         font-size: 0.72rem;
         text-transform: uppercase;
         color: var(--kp-muted);
+    }
+
+.kp-btn-purple {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--kp-purple);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 0.42rem 0.95rem;
+    font-weight: 600;
+    font-size: 0.84rem;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+    .kp-btn-purple:hover {
+        background-color: var(--kp-purple-hover);
+        color: #ffffff;
+        transform: translateY(-1px);
     }
 
 .kp-btn-coral {
@@ -242,10 +263,10 @@ body.kp-body {
     color: var(--kp-text);
     border: 1px solid var(--kp-border);
     border-radius: 999px;
-    padding: 0.38rem 0.8rem;
+    padding: 0.38rem 0.85rem;
     font-weight: 600;
     font-size: 0.82rem;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
     .kp-btn-ghost:hover {
@@ -258,6 +279,23 @@ body.kp-body {
     background-color: #fdeceb;
     border-color: #f5c2be;
     color: #b42318;
+}
+
+/* Ortak form odak ve checkbox renkleri (Bootstrap mavisini temaya uyarlar) */
+.form-control:focus,
+.form-select:focus {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 0.2rem rgba(105, 65, 198, 0.16);
+}
+
+.form-check-input:checked {
+    background-color: var(--kp-purple);
+    border-color: var(--kp-purple);
+}
+
+.form-check-input:focus {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 0.2rem rgba(105, 65, 198, 0.16);
 }
 
 @media (max-width: 575.98px) {
